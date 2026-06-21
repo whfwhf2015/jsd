@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>G值测量仪</title>
+<style>
+  :root{
+    --bg:#0a0a0f;--panel:#0f0f1a;--border:#1a1a2e;
+    --accent:#00e5ff;--accent2:#ff3d71;--accent3:#ffeb3b;
+    --text:#e0e0f0;--dim:#4a4a6a;--green:#6bffb8;
+    --glow:0 0 20px rgba(0,229,255,0.4);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:sans-serif;
+    min-height:100vh;display:flex;flex-direction:column;align-items:center;
+    padding:16px;gap:12px;user-select:none;-webkit-tap-highlight-color:transparent;}
+
+  header{font-size:10px;letter-spacing:.2em;color:var(--dim);text-transform:uppercase;
+    font-family:monospace;padding-top:4px;}
+
+  .g-display{text-align:center;line-height:1;}
+  .g-value{font-family:monospace;font-size:76px;font-weight:900;
+    color:var(--accent);text-shadow:var(--glow);transition:color .15s;letter-spacing:-2px;}
+  .g-value.warn{color:var(--accent3);}
+  .g-value.alert{color:var(--accent2);}
+  .g-unit{font-family:monospace;font-size:20px;color:var(--dim);letter-spacing:.15em;margin-top:2px;}
+  .g-max{font-size:12px;color:var(--dim);margin-top:8px;}
+  .g-max span{color:var(--accent2);font-family:monospace;}
+  .g-max a{color:var(--dim);font-size:11px;cursor:pointer;
+    border-bottom:1px solid var(--dim);text-decoration:none;}
+
+  .dir-text{font-family:monospace;font-size:14px;color:var(--accent);
+    letter-spacing:.1em;text-align:center;min-height:22px;}
+
+  /* arena */
+  .ball-wrap{width:100%;max-width:340px;}
+  .ball-panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px;}
+  .ball-label{font-size:10px;color:var(--dim);letter-spacing:.12em;text-transform:uppercase;
+    text-align:center;margin-bottom:10px;}
+  .arena{position:relative;width:100%;padding-bottom:100%;border-radius:50%;
+    background:radial-gradient(circle at 40% 35%,#1a1a2e,#07070f);
+    border:1px solid var(--border);overflow:hidden;}
+  .arena-inner{position:absolute;inset:0;}
+  .ch{position:absolute;background:rgba(255,255,255,.06);}
+  .ch-h{left:0;right:0;top:50%;height:1px;transform:translateY(-50%);}
+  .ch-v{top:0;bottom:0;left:50%;width:1px;transform:translateX(-50%);}
+  .ring{position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.08);
+    top:50%;left:50%;transform:translate(-50%,-50%);}
+  .r1{width:33.3%;height:33.3%;}
+  .r2{width:66.6%;height:66.6%;}
+  .rl{position:absolute;font-size:9px;color:rgba(255,255,255,.3);font-family:monospace;}
+  .al{position:absolute;font-size:9px;color:rgba(255,255,255,.2);font-family:monospace;}
+  .arrow{position:absolute;width:2px;
+    background:linear-gradient(to top,transparent,rgba(0,229,255,.65));
+    transform-origin:bottom center;pointer-events:none;}
+  .ball{position:absolute;width:24px;height:24px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#fff,#00e5ff);
+    box-shadow:0 0 14px rgba(0,229,255,.9),0 0 28px rgba(0,229,255,.3);
+    transform:translate(-50%,-50%);
+    transition:left .06s linear,top .06s linear;
+    top:50%;left:50%;pointer-events:none;}
+
+  /* axes */
+  .axes{width:100%;max-width:340px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+  .axis{background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    padding:10px 8px;text-align:center;}
+  .aname{font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;}
+  .aval{font-family:monospace;font-size:20px;font-weight:700;color:var(--text);}
+  .abar-bg{margin-top:6px;height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+  .abar{height:100%;border-radius:2px;width:0%;transition:width .08s;}
+
+  /* attitude */
+  .att{width:100%;max-width:340px;background:var(--panel);border:1px solid var(--border);
+    border-radius:12px;padding:10px 14px;display:flex;justify-content:space-around;}
+  .att-item{text-align:center;}
+  .att-l{font-size:9px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px;}
+  .att-v{font-family:monospace;font-size:16px;font-weight:700;}
+
+  /* source */
+  .src{width:100%;max-width:340px;background:#0a1a0a;border:1px solid #1a3a1a;
+    border-radius:8px;padding:8px 12px;font-size:11px;color:#4a8a4a;text-align:center;line-height:1.6;}
+  .src b{color:var(--green);}
+
+  .status{font-size:11px;color:var(--dim);text-align:center;}
+</style>
+</head>
+<body>
+
+<header>G-FORCE METER · 加速度传感器</header>
+
+<div class="g-display">
+  <div class="g-value" id="gv">0.00</div>
+  <div class="g-unit">G</div>
+  <div class="g-max">峰值 <span id="gmax">0.00</span> G &nbsp; <a onclick="resetMax()">重置</a></div>
+</div>
+
+<div class="dir-text" id="dir">—</div>
+
+<div class="ball-wrap">
+  <div class="ball-panel">
+    <div class="ball-label">横向 / 纵向 G力方向</div>
+    <div class="arena" id="arena">
+      <div class="arena-inner">
+        <div class="ch ch-h"></div>
+        <div class="ch ch-v"></div>
+        <div class="ring r1"></div>
+        <div class="ring r2"></div>
+        <span class="rl" style="top:50%;left:calc(50% + 17%);transform:translateY(-50%)">0.5</span>
+        <span class="rl" style="top:50%;left:calc(50% + 34%);transform:translateY(-50%)">1.0</span>
+        <span class="al" style="top:5px;left:50%;transform:translateX(-50%)">加速↑</span>
+        <span class="al" style="bottom:5px;left:50%;transform:translateX(-50%)">制动↓</span>
+        <span class="al" style="left:6px;top:50%;transform:translateY(-50%)">左</span>
+        <span class="al" style="right:6px;top:50%;transform:translateY(-50%)">右</span>
+        <div class="arrow" id="arrow" style="height:0;bottom:50%;left:50%"></div>
+        <div class="ball" id="ball"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="axes">
+  <div class="axis">
+    <div class="aname" style="color:#ff6b6b">X 左右</div>
+    <div class="aval" id="ax">0.00</div>
+    <div class="abar-bg"><div class="abar" id="bx" style="background:#ff6b6b"></div></div>
+  </div>
+  <div class="axis">
+    <div class="aname" style="color:#6bffb8">Y 前后</div>
+    <div class="aval" id="ay">0.00</div>
+    <div class="abar-bg"><div class="abar" id="by" style="background:#6bffb8"></div></div>
+  </div>
+  <div class="axis">
+    <div class="aname" style="color:#6bb3ff">Z 垂直</div>
+    <div class="aval" id="az">0.00</div>
+    <div class="abar-bg"><div class="abar" id="bz" style="background:#6bb3ff"></div></div>
+  </div>
+</div>
+
+<div class="att">
+  <div class="att-item">
+    <div class="att-l">俯仰 Pitch</div>
+    <div class="att-v" id="pitch" style="color:#e0e0f0">0.0°</div>
+  </div>
+  <div class="att-item">
+    <div class="att-l">滚转 Roll</div>
+    <div class="att-v" id="roll" style="color:#e0e0f0">0.0°</div>
+  </div>
+  <div class="att-item">
+    <div class="att-l">合力 Total</div>
+    <div class="att-v" id="total" style="color:#e0e0f0">0.00G</div>
+  </div>
+</div>
+
+<div class="src">数据源：<b id="src">初始化中…</b></div>
+<div class="status" id="st">正在连接传感器</div>
+
+<script>
+const G=9.80665;
+let maxG=0,smX=0,smY=0,smZ=0;
+let motionOK=false;
+let prevGX=0,prevGY=0,prevGZ=1,lastOT=null;
+let hpX=0,hpY=0,hpZ=0;
+
+const $=id=>document.getElementById(id);
+const gv=$('gv'),gmx=$('gmax'),dir=$('dir');
+const ball=$('ball'),arrow=$('arrow'),arena=$('arena');
+const ax=$('ax'),ay=$('ay'),az=$('az');
+const bx=$('bx'),by=$('by'),bz=$('bz');
+const pitch=$('pitch'),roll=$('roll'),total=$('total');
+const src=$('src'),st=$('st');
+
+function resetMax(){maxG=0;gmx.textContent='0.00';}
+
+function getDir(x,y){
+  if(Math.sqrt(x*x+y*y)<0.06) return '静止';
+  const d=[];
+  if(y>0.06)d.push('加速');if(y<-0.06)d.push('制动');
+  if(x>0.06)d.push('右转');if(x<-0.06)d.push('左转');
+  return d.join(' + ')||'静止';
+}
+
+function updateBall(x,y){
+  const M=1.5,pct=45;
+  const cx=Math.max(-M,Math.min(M,x))/M;
+  const cy=Math.max(-M,Math.min(M,y))/M;
+  ball.style.left=(50+cx*pct)+'%';
+  ball.style.top=(50-cy*pct)+'%';
+  const mag=Math.sqrt(cx*cx+cy*cy);
+  const sz=arena.offsetWidth;
+  arrow.style.height=(mag*pct/100*sz)+'px';
+  arrow.style.left='50%';arrow.style.bottom='50%';arrow.style.top='auto';
+  const ang=Math.atan2(-cy,cx)*180/Math.PI;
+  arrow.style.transform=`translateX(-50%) rotate(${ang-90}deg)`;
+}
+
+function render(gx,gy,gz){
+  const hG=Math.sqrt(gx*gx+gy*gy);
+  const tG=Math.sqrt(gx*gx+gy*gy+gz*gz);
+  if(hG>maxG){maxG=hG;gmx.textContent=maxG.toFixed(2);}
+  gv.textContent=hG.toFixed(2);
+  gv.className='g-value'+(hG>=0.7?' alert':hG>=0.25?' warn':'');
+  ax.textContent=gx.toFixed(2);ay.textContent=gy.toFixed(2);az.textContent=gz.toFixed(2);
+  bx.style.width=Math.min(100,Math.abs(gx)/2*100)+'%';
+  by.style.width=Math.min(100,Math.abs(gy)/2*100)+'%';
+  bz.style.width=Math.min(100,Math.abs(gz)/2*100)+'%';
+  dir.textContent=getDir(gx,gy);
+  updateBall(gx,gy);
+  const p=Math.atan2(-gy,Math.sqrt(gx*gx+gz*gz))*180/Math.PI;
+  const r=Math.atan2(gx,gz)*180/Math.PI;
+  pitch.textContent=p.toFixed(1)+'°';
+  roll.textContent=r.toFixed(1)+'°';
+  total.textContent=tG.toFixed(2)+'G';
+}
+
+// DeviceMotion — works natively in APK WebView
+window.addEventListener('devicemotion',e=>{
+  const acc=e.acceleration||{},accG=e.accelerationIncludingGravity||{};
+  const hasAcc=typeof acc.x==='number'&&!isNaN(acc.x);
+  const hasAccG=typeof accG.x==='number'&&!isNaN(accG.x);
+  if(!hasAcc&&!hasAccG)return;
+  motionOK=true;
+  let gx,gy,gz;
+  if(hasAcc){
+    gx=acc.x/G;gy=acc.y/G;gz=acc.z/G;
+    src.textContent='devicemotion ✓ 最佳模式';
+  }else{
+    smX=0.15*accG.x+0.85*smX;smY=0.15*accG.y+0.85*smY;smZ=0.15*accG.z+0.85*smZ;
+    gx=(accG.x-smX)/G;gy=(accG.y-smY)/G;gz=(accG.z-smZ)/G;
+    src.textContent='devicemotion + 高通滤波 ✓';
+  }
+  render(gx,gy,gz);
+  st.textContent='';
+},true);
+
+// DeviceOrientation fallback
+window.addEventListener('deviceorientation',e=>{
+  if(motionOK)return;
+  const br=(e.beta||0)*Math.PI/180,gr=(e.gamma||0)*Math.PI/180;
+  const cX=Math.sin(gr),cY=-Math.sin(br)*Math.cos(gr),cZ=Math.cos(br)*Math.cos(gr);
+  const now=performance.now();
+  if(lastOT===null){lastOT=now;prevGX=cX;prevGY=cY;prevGZ=cZ;
+    src.textContent='deviceorientation (角速度推算)';return;}
+  const dt=(now-lastOT)/1000;if(dt<0.001)return;
+  lastOT=now;
+  const dX=(cX-prevGX)/dt,dY=(cY-prevGY)/dt,dZ=(cZ-prevGZ)/dt;
+  prevGX=cX;prevGY=cY;prevGZ=cZ;
+  hpX=0.3*dX+0.7*hpX;hpY=0.3*dY+0.7*hpY;hpZ=0.3*dZ+0.7*hpZ;
+  render(hpX,-hpY,hpZ);
+  st.textContent='';
+},true);
+
+setTimeout(()=>{
+  if(!motionOK&&lastOT===null)
+    st.textContent='⚠ 未检测到传感器，请检查权限';
+},3000);
+</script>
+</body>
+</html>
